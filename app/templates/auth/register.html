@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Create Account — LabVirtuoso{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card" style="max-width:480px;">
+    <div class="auth-logo">
+      <span class="logo-big">🔬</span>
+      <h2>Join LabVirtuoso</h2>
+      <p>Kenya Virtual Laboratory — Free for Students</p>
+    </div>
+
+    <div id="regError" class="alert alert-danger mb-3" style="display:none;"></div>
+
+    <div class="input-row">
+      <div class="input-group-lab">
+        <label>First Name</label>
+        <input type="text" id="first_name" placeholder="Amina">
+      </div>
+      <div class="input-group-lab">
+        <label>Last Name</label>
+        <input type="text" id="last_name" placeholder="Odhiambo">
+      </div>
+    </div>
+    <div class="input-group-lab">
+      <label>Username</label>
+      <input type="text" id="username" placeholder="amina_lab" autocomplete="username">
+    </div>
+    <div class="input-group-lab">
+      <label>Email Address</label>
+      <input type="email" id="email" placeholder="amina@school.ac.ke" autocomplete="email">
+    </div>
+    <div class="input-group-lab">
+      <label>School / Institution</label>
+      <input type="text" id="school" placeholder="Alliance Girls High School">
+    </div>
+    <div class="input-group-lab">
+      <label>Level</label>
+      <select id="grade_level">
+        <option value="">Select level…</option>
+        <option>Form 1</option><option>Form 2</option>
+        <option>Form 3</option><option>Form 4</option>
+        <option>University Year 1</option><option>University Year 2</option>
+        <option>University Year 3</option><option>University Year 4</option>
+        <option>Teacher / Instructor</option>
+      </select>
+    </div>
+    <div class="input-group-lab">
+      <label>Password (min 8 characters)</label>
+      <input type="password" id="password" placeholder="••••••••" autocomplete="new-password">
+    </div>
+
+    <button class="btn-auth" id="regBtn" onclick="doRegister()">
+      <span id="regText">Create Account</span>
+    </button>
+
+    <div class="auth-divider">Already have an account? <a href="{{ url_for('auth.login') }}" class="auth-link">Log In</a></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<script>
+async function doRegister() {
+  const btn = document.getElementById('regBtn');
+  const errEl = document.getElementById('regError');
+  errEl.style.display = 'none';
+  const body = {
+    first_name: document.getElementById('first_name').value.trim(),
+    last_name:  document.getElementById('last_name').value.trim(),
+    username:   document.getElementById('username').value.trim(),
+    email:      document.getElementById('email').value.trim(),
+    school:     document.getElementById('school').value.trim(),
+    grade_level:document.getElementById('grade_level').value,
+    password:   document.getElementById('password').value,
+  };
+  if (!body.username || !body.email || !body.password) {
+    errEl.textContent = 'Username, email and password are required.';
+    errEl.style.display = 'block'; return;
+  }
+  if (body.password.length < 8) {
+    errEl.textContent = 'Password must be at least 8 characters.';
+    errEl.style.display = 'block'; return;
+  }
+  btn.disabled = true;
+  document.getElementById('regText').textContent = 'Creating account…';
+  try {
+    const res = await fetch('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (data.success) window.location.href = data.redirect;
+    else { errEl.textContent = data.error || 'Registration failed.'; errEl.style.display = 'block'; }
+  } catch(e) { errEl.textContent = 'Network error.'; errEl.style.display = 'block'; }
+  btn.disabled = false;
+  document.getElementById('regText').textContent = 'Create Account';
+}
+</script>
+{% endblock %}

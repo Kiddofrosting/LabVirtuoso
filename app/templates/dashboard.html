@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — LabVirtuoso{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
+<!-- Welcome Banner -->
+<div class="welcome-banner">
+  <div class="welcome-title">Welcome back, {{ current_user.first_name or current_user.username }}! 👋</div>
+  <div class="welcome-sub">
+    You've completed <strong>{{ current_user.experiments_completed }}</strong> experiments and earned
+    <strong>{{ current_user.total_score | int }}</strong> points. Keep going!
+  </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  {% set stats = [
+    ("bi-flask", current_user.experiments_completed | string, "Experiments Done", "var(--accent)"),
+    ("bi-star-fill", (current_user.total_score | int) | string, "Total Score", "#fbbf24"),
+    ("bi-mortarboard", total_experiments | string, "Available Experiments", "var(--physics)"),
+    ("bi-trophy", "5", "Disciplines", "var(--cs)"),
+  ] %}
+  {% for icon, num, label, color in stats %}
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <i class="bi {{ icon }} stat-icon" style="color:{{ color }};"></i>
+      <div class="stat-number" style="color:{{ color }};">{{ num }}</div>
+      <div class="stat-label">{{ label }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <!-- Disciplines -->
+  <div class="col-lg-8">
+    <div class="section-title-sm">Choose a Discipline</div>
+    <div class="row g-3 mb-4">
+      {% for key, disc in disciplines.items() %}
+      <div class="col-6 col-xl-4">
+        <a href="{{ url_for('main.discipline_detail', discipline_key=key) }}"
+           class="disc-card" style="--disc-color:{{ disc.color }}">
+          <span class="disc-icon" style="font-size:1.8rem;margin-bottom:8px;">{{ disc.icon }}</span>
+          <div class="disc-name" style="font-size:0.95rem;">{{ disc.name }}</div>
+          <div class="disc-desc" style="font-size:0.74rem;margin-bottom:8px;-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;">{{ disc.description }}</div>
+          <span class="disc-count">{{ disc.experiments|length }} exps</span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="section-title-sm">Recent Activity</div>
+    {% if history %}
+      {% set disc_colors = {'physics':'#3b82f6','chemistry':'#10b981','biology':'#f59e0b','computer_science':'#8b5cf6','electronics':'#ef4444'} %}
+      {% for h in history %}
+      <a href="{{ url_for('simulations.lab', discipline=h.discipline, experiment_type=h.experiment_type) }}"
+         class="history-item">
+        <div class="history-disc-dot" style="background:{{ disc_colors.get(h.discipline, '#7c859e') }}"></div>
+        <div class="history-exp">
+          <div class="history-name">{{ h.experiment_type | replace('_', ' ') | title }}</div>
+          <div class="history-meta">{{ h.discipline | replace('_', ' ') | title }} · {{ h.submitted_at[:10] if h.submitted_at else '' }}</div>
+        </div>
+        <div class="history-score" style="color:{{ '#10b981' if h.score >= 70 else '#f59e0b' if h.score >= 50 else '#ef4444' }}">
+          {{ h.score | int }}/100
+        </div>
+        <div style="font-size:0.72rem;font-weight:800;margin-left:6px;">{{ h.grade }}</div>
+      </a>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-flask"></i>
+        <p>No experiments yet. Pick a discipline above to start!</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Sidebar: Leaderboard + Charts -->
+  <div class="col-lg-4">
+    <div class="section-title-sm">Top Performers</div>
+    <div class="card mb-4">
+      <div class="card-body" style="padding:12px;">
+        {% if leaderboard %}
+          {% for entry in leaderboard %}
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+            <div class="rank-badge rank-{{ entry.rank if entry.rank <= 3 else 'other' }}">{{ entry.rank }}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:0.83rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ entry.full_name }}</div>
+              <div style="font-size:0.7rem;color:var(--muted);">{{ entry.experiments }} experiments</div>
+            </div>
+            <div style="font-family:var(--mono);font-size:0.83rem;font-weight:800;color:var(--accent);">{{ entry.total_score | int }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state" style="padding:20px 0;">
+            <i class="bi bi-trophy"></i><p>No scores yet. Be first!</p>
+          </div>
+        {% endif %}
+        <a href="{{ url_for('main.leaderboard') }}" style="display:block;text-align:center;margin-top:10px;font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:700;">View Full Leaderboard →</a>
+      </div>
+    </div>
+
+    <div class="section-title-sm">Your Progress by Discipline</div>
+    <div class="card">
+      <div class="card-body">
+        <div style="height:180px;position:relative;">
+          <canvas id="dashDiscChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    {% if history|length > 1 %}
+    <div class="section-title-sm mt-3">Score Trend</div>
+    <div class="card">
+      <div class="card-body">
+        <div style="height:140px;position:relative;">
+          <canvas id="dashScoreChart"></canvas>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const historyData = {{ history | tojson }};
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof initDashboardCharts === 'function') initDashboardCharts(historyData);
+});
+</script>
+{% endblock %}

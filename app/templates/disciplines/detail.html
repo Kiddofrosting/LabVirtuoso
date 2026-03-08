@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ discipline.name }} — LabVirtuoso{% endblock %}
+{% block page_title %}{{ discipline.name }}{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);padding:24px 28px;margin-bottom:24px;position:relative;overflow:hidden;">
+  <div style="position:absolute;top:-30px;right:-30px;font-size:8rem;opacity:0.06;pointer-events:none;">{{ discipline.icon }}</div>
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+    <div style="width:52px;height:52px;border-radius:12px;background:{{ discipline.color }}22;border:1px solid {{ discipline.color }}44;display:flex;align-items:center;justify-content:center;font-size:1.6rem;">{{ discipline.icon }}</div>
+    <div>
+      <h1 style="font-size:1.5rem;font-weight:900;margin:0;">{{ discipline.name }}</h1>
+      <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">{{ discipline.form_level }} &nbsp;·&nbsp; {{ experiments|length }} Experiments</div>
+    </div>
+  </div>
+  <p style="font-size:0.88rem;color:var(--muted);margin:0;max-width:600px;">{{ discipline.description }}</p>
+</div>
+
+<!-- Experiments Grid -->
+<div class="section-title-sm">Select an Experiment</div>
+<div class="row g-3">
+  {% for exp in experiments %}
+  <div class="col-xl-6 col-lg-6">
+    <a href="{{ url_for('simulations.lab', discipline=discipline_key, experiment_type=exp.key) }}"
+       class="exp-card">
+      <div class="exp-card-top">
+        <span class="exp-number">{{ "%02d" | format(loop.index) }}</span>
+        <div class="exp-name">{{ exp.name }}</div>
+      </div>
+      <div class="exp-topic">
+        <i class="bi bi-bookmark" style="color:{{ discipline.color }};margin-right:5px;"></i>{{ exp.topic }}
+        &nbsp;·&nbsp; {{ exp.form_level }}
+      </div>
+      <div class="exp-tags">
+        <span class="diff-badge diff-{{ exp.difficulty }}">{{ exp.difficulty }}</span>
+        <span class="form-badge-tag">{{ exp.form_level }}</span>
+      </div>
+
+      <!-- Objectives preview -->
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+        {% for obj in exp.learning_objectives[:2] %}
+        <div style="font-size:0.74rem;color:var(--muted);padding:2px 0;display:flex;gap:6px;">
+          <span style="color:{{ discipline.color }};flex-shrink:0;">›</span>{{ obj }}
+        </div>
+        {% endfor %}
+        {% if exp.learning_objectives|length > 2 %}
+        <div style="font-size:0.72rem;color:var(--muted2);margin-top:3px;">+ {{ exp.learning_objectives|length - 2 }} more objectives</div>
+        {% endif %}
+      </div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<div style="margin-top:24px;">
+  <a href="{{ url_for('main.disciplines') }}" style="color:var(--muted);font-size:0.82rem;text-decoration:none;">
+    ← Back to all disciplines
+  </a>
+</div>
+{% endblock %}

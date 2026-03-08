@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LabVirtuoso — Kenya Virtual Laboratory{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block extra_styles %}{% endblock %}
+</head>
+<body>
+
+<!-- Sidebar Navigation -->
+{% if current_user.is_authenticated %}
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+        <span class="logo-icon">🔬</span>
+        <span class="logo-text">LabVirtuoso</span>
+    </div>
+
+    <div class="sidebar-user">
+        <div class="user-avatar">{{ current_user.first_name[0] if current_user.first_name else current_user.username[0] | upper }}</div>
+        <div class="user-info">
+            <div class="user-name">{{ current_user.full_name or current_user.username }}</div>
+            <div class="user-role badge-role-{{ current_user.role }}">{{ current_user.role | title }}</div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <a href="{{ url_for('main.dashboard') }}" class="nav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+            <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+        </a>
+        <div class="nav-section-label">Disciplines</div>
+        <a href="{{ url_for('main.disciplines') }}" class="nav-item {% if 'discipline' in request.endpoint %}active{% endif %}">
+            <i class="bi bi-mortarboard"></i><span>All Disciplines</span>
+        </a>
+        <a href="{{ url_for('main.discipline_detail', discipline_key='physics') }}" class="nav-item nav-disc">
+            <span class="disc-dot" style="background:#3b82f6"></span><span>Physics</span>
+        </a>
+        <a href="{{ url_for('main.discipline_detail', discipline_key='chemistry') }}" class="nav-item nav-disc">
+            <span class="disc-dot" style="background:#10b981"></span><span>Chemistry</span>
+        </a>
+        <a href="{{ url_for('main.discipline_detail', discipline_key='biology') }}" class="nav-item nav-disc">
+            <span class="disc-dot" style="background:#f59e0b"></span><span>Biology</span>
+        </a>
+        <a href="{{ url_for('main.discipline_detail', discipline_key='computer_science') }}" class="nav-item nav-disc">
+            <span class="disc-dot" style="background:#8b5cf6"></span><span>Computer Science</span>
+        </a>
+        <a href="{{ url_for('main.discipline_detail', discipline_key='electronics') }}" class="nav-item nav-disc">
+            <span class="disc-dot" style="background:#ef4444"></span><span>Electronics</span>
+        </a>
+        <div class="nav-section-label">Performance</div>
+        <a href="{{ url_for('analytics.analytics') }}" class="nav-item {% if request.endpoint == 'analytics.analytics' %}active{% endif %}">
+            <i class="bi bi-bar-chart-line"></i><span>Analytics</span>
+        </a>
+        <a href="{{ url_for('main.leaderboard') }}" class="nav-item {% if request.endpoint == 'main.leaderboard' %}active{% endif %}">
+            <i class="bi bi-trophy"></i><span>Leaderboard</span>
+        </a>
+        <div class="nav-section-label mt-auto">Account</div>
+        <a href="{{ url_for('auth.profile') }}" class="nav-item">
+            <i class="bi bi-person-circle"></i><span>Profile</span>
+        </a>
+        <a href="{{ url_for('auth.logout') }}" class="nav-item nav-logout">
+            <i class="bi bi-box-arrow-right"></i><span>Sign Out</span>
+        </a>
+    </nav>
+</div>
+
+<div class="main-wrap">
+    <!-- Top bar -->
+    <header class="topbar">
+        <button class="sidebar-toggle" id="sidebarToggle"><i class="bi bi-list"></i></button>
+        <div class="topbar-title">{% block page_title %}LabVirtuoso{% endblock %}</div>
+        <div class="topbar-right">
+            <div class="score-chip"><i class="bi bi-star-fill"></i> {{ current_user.total_score | int }} pts</div>
+            <div class="exp-chip"><i class="bi bi-flask"></i> {{ current_user.experiments_completed }} done</div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'danger' else 'warning' }} alert-dismissible fade show mx-4 mt-3" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+{% else %}
+<!-- Public layout -->
+<nav class="public-nav">
+    <a href="{{ url_for('main.index') }}" class="nav-brand">🔬 LabVirtuoso</a>
+    <div class="nav-links">
+        <a href="{{ url_for('auth.login') }}" class="btn-nav-login">Log In</a>
+        <a href="{{ url_for('auth.register') }}" class="btn-nav-register">Get Started</a>
+    </div>
+</nav>
+{{ self.content() }}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

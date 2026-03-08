@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard — LabVirtuoso{% endblock %}
+{% block page_title %}Leaderboard{% endblock %}
+
+{% block content %}
+{% set disc_colors = {'physics':'#3b82f6','chemistry':'#10b981','biology':'#f59e0b','computer_science':'#8b5cf6','electronics':'#ef4444'} %}
+
+<div class="tab-pills" id="lbTabs">
+  <button class="tab-pill active" onclick="showTab('overall')">🏆 Overall</button>
+  {% for key, disc in disciplines.items() %}
+  <button class="tab-pill" onclick="showTab('{{ key }}')">{{ disc.icon }} {{ disc.name }}</button>
+  {% endfor %}
+</div>
+
+<!-- Overall Leaderboard -->
+<div id="tab-overall">
+  <div class="row g-3">
+    {% for entry in overall[:3] %}
+    <div class="col-md-4">
+      <div class="card" style="text-align:center;padding:22px;border-color:{{ '#fbbf24' if entry.rank==1 else '#9ca3af' if entry.rank==2 else '#cd7c3a' }}44;">
+        <div style="font-size:2.5rem;margin-bottom:10px;">{{ '🥇' if entry.rank==1 else '🥈' if entry.rank==2 else '🥉' }}</div>
+        <div style="font-weight:800;font-size:1rem;margin-bottom:4px;">{{ entry.full_name }}</div>
+        <div style="font-size:0.77rem;color:var(--muted);margin-bottom:12px;">@{{ entry.username }} · {{ entry.experiments }} experiments</div>
+        <div style="font-family:var(--mono);font-size:1.8rem;font-weight:900;color:{{ '#fbbf24' if entry.rank==1 else '#9ca3af' if entry.rank==2 else '#cd7c3a' }};">
+          {{ entry.total_score | int }}
+        </div>
+        <div style="font-size:0.7rem;color:var(--muted);">points</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if overall|length > 3 %}
+  <div class="card mt-4">
+    <div class="card-body" style="padding:0;">
+      <table class="data-table">
+        <thead>
+          <tr><th>Rank</th><th>Student</th><th>Experiments</th><th>Avg Score</th><th>Total Points</th></tr>
+        </thead>
+        <tbody>
+          {% for entry in overall[3:] %}
+          <tr>
+            <td><div class="rank-badge rank-other" style="display:inline-flex;">{{ entry.rank }}</div></td>
+            <td>
+              <div style="font-weight:600;font-size:0.84rem;">{{ entry.full_name }}</div>
+              <div style="font-size:0.7rem;color:var(--muted);">@{{ entry.username }}</div>
+            </td>
+            <td>{{ entry.experiments }}</td>
+            <td>{{ entry.avg_score }}%</td>
+            <td style="font-family:var(--mono);font-weight:700;color:var(--accent);">{{ entry.total_score | int }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Per-Discipline Tabs -->
+{% for key, disc in disciplines.items() %}
+<div id="tab-{{ key }}" style="display:none;">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);">
+    <div style="font-size:1.8rem;">{{ disc.icon }}</div>
+    <div>
+      <div style="font-weight:800;font-size:1.05rem;">{{ disc.name }} Leaderboard</div>
+      <div style="font-size:0.78rem;color:var(--muted);">{{ disc.form_level }}</div>
+    </div>
+  </div>
+  {% set disc_lb = per_discipline.get(key, []) %}
+  {% if disc_lb %}
+  <div class="card">
+    <div class="card-body" style="padding:0;">
+      <table class="data-table">
+        <thead>
+          <tr><th>Rank</th><th>Student</th><th>Experiments</th><th>Avg Score</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+          {% for entry in disc_lb %}
+          <tr>
+            <td><div class="rank-badge rank-{{ entry.rank if entry.rank <= 3 else 'other' }}" style="display:inline-flex;">{{ entry.rank }}</div></td>
+            <td>
+              <div style="font-weight:600;font-size:0.84rem;">{{ entry.full_name }}</div>
+              <div style="font-size:0.7rem;color:var(--muted);">@{{ entry.username }}</div>
+            </td>
+            <td>{{ entry.experiments }}</td>
+            <td>{{ entry.avg_score }}%</td>
+            <td style="font-family:var(--mono);font-weight:700;color:{{ disc.color }};">{{ entry.total_score | int }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="bi bi-trophy"></i>
+    <p>No {{ disc.name }} submissions yet. Be the first!</p>
+    <a href="{{ url_for('main.discipline_detail', discipline_key=key) }}" style="color:var(--accent);text-decoration:none;font-size:0.84rem;font-weight:700;">Start an experiment →</a>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showTab(id) {
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.style.display = 'none');
+  document.getElementById('tab-' + id).style.display = 'block';
+  document.querySelectorAll('.tab-pill').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+</script>
+{% endblock %}

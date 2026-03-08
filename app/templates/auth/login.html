@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Log In — LabVirtuoso{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="logo-big">🔬</span>
+      <h2>Welcome Back</h2>
+      <p>Log in to your LabVirtuoso account</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ 'danger' if cat == 'danger' else 'success' }} mb-3">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div id="loginError" class="alert alert-danger mb-3" style="display:none;"></div>
+
+    <div class="input-group-lab">
+      <label>Email Address</label>
+      <input type="email" id="email" placeholder="your@email.com" autocomplete="email">
+    </div>
+    <div class="input-group-lab">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <button class="btn-auth" id="loginBtn" onclick="doLogin()">
+      <span id="loginText">Log In</span>
+    </button>
+
+    <div class="auth-divider">Don't have an account?</div>
+    <a href="{{ url_for('auth.register') }}" class="btn-auth" style="background:var(--surface);color:var(--text);border:1px solid var(--border);display:block;text-align:center;text-decoration:none;font-weight:700;font-size:0.88rem;padding:10px;border-radius:10px;">
+      Create Account
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<script>
+async function doLogin() {
+  const btn = document.getElementById('loginBtn');
+  const errEl = document.getElementById('loginError');
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  errEl.style.display = 'none';
+  if (!email || !password) { errEl.textContent = 'Please fill in all fields.'; errEl.style.display = 'block'; return; }
+  btn.disabled = true;
+  document.getElementById('loginText').textContent = 'Logging in…';
+  try {
+    const res = await fetch('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (data.success) window.location.href = data.redirect;
+    else { errEl.textContent = data.error || 'Login failed.'; errEl.style.display = 'block'; }
+  } catch(e) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
+  btn.disabled = false;
+  document.getElementById('loginText').textContent = 'Log In';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+{% endblock %}

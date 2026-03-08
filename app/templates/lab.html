@@ -1,0 +1,452 @@
+{% extends "base.html" %}
+{% block title %}{{ info.name }} — LabVirtuoso{% endblock %}
+{% block page_title %}{{ info.name }}{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .main-content { padding: 16px 20px 40px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
+<!-- Lab Header -->
+<div class="lab-header">
+  <div class="lab-disc-icon" style="background:{{ disc_info.color }}22;border:1px solid {{ disc_info.color }}44;">
+    {{ disc_info.icon }}
+  </div>
+  <div style="flex:1;min-width:0;">
+    <div class="lab-exp-name">{{ info.name }}</div>
+    <div class="lab-exp-meta">
+      <span><i class="bi bi-bookmark" style="color:{{ disc_info.color }};"></i> {{ info.topic }}</span>
+      <span class="diff-badge diff-{{ info.difficulty }}">{{ info.difficulty }}</span>
+      <span class="form-badge-tag">{{ info.form_level }}</span>
+    </div>
+  </div>
+  <a href="{{ url_for('main.discipline_detail', discipline_key=discipline) }}"
+     style="color:var(--muted);font-size:0.8rem;text-decoration:none;white-space:nowrap;">
+    ← Back
+  </a>
+</div>
+
+<!-- Main Lab Layout -->
+<div class="lab-layout">
+
+  <!-- LEFT: Controls -->
+  <div class="lab-controls">
+
+    <!-- Learning Objectives -->
+    <div class="lab-panel">
+      <div class="lab-panel-header"><i class="bi bi-mortarboard"></i> Learning Objectives</div>
+      <div class="lab-panel-body" style="padding:10px 16px;">
+        <ul class="objective-list">
+          {% for obj in info.learning_objectives %}
+          <li class="objective-item">
+            <span class="obj-num">{{ loop.index }}</span>
+            <span>{{ obj }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <!-- Parameters -->
+    <div class="lab-panel">
+      <div class="lab-panel-header"><i class="bi bi-sliders"></i> Experiment Parameters</div>
+      <div class="lab-panel-body">
+        {% for param in info.parameters %}
+        <div class="param-group">
+          {% if param.type == 'range' %}
+            <div class="param-label">
+              <span>{{ param.label }}</span>
+              <span class="param-value" id="val_{{ param.name }}">{{ param.default }}</span>
+            </div>
+            <input type="range" class="form-range param-range"
+                   name="{{ param.name }}"
+                   min="{{ param.min }}" max="{{ param.max }}"
+                   step="{{ param.step }}" value="{{ param.default }}">
+          {% elif param.type == 'select' %}
+            <div class="param-label"><span>{{ param.label }}</span></div>
+            <select class="form-select param-select" name="{{ param.name }}">
+              {% for opt in param.options %}
+              <option value="{{ opt.value }}" {% if opt.value == param.default %}selected{% endif %}>
+                {{ opt.label }}
+              </option>
+              {% endfor %}
+            </select>
+          {% endif %}
+        </div>
+        {% endfor %}
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+          <button class="btn-reset-lab" onclick="Lab.reset()">
+            <i class="bi bi-arrow-counterclockwise"></i> Reset
+          </button>
+          <button class="btn-run" id="btnRun" onclick="Lab.runSimulation()">
+            <i class="bi bi-play-fill"></i> Run
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit Answers -->
+    <div class="lab-panel">
+      <div class="lab-panel-header"><i class="bi bi-pencil-square"></i> Your Answers</div>
+      <div class="lab-panel-body">
+        <div style="font-size:0.76rem;color:var(--muted);margin-bottom:10px;line-height:1.5;">
+          Run the simulation above, observe the results, then enter your calculated answers below.
+        </div>
+
+        <!-- Dynamic answer fields per experiment type -->
+        {% set answer_fields = {
+          'projectile_motion': [
+            ('range','Range R (m)'),
+            ('max_height','Maximum Height H (m)'),
+            ('time_of_flight','Time of Flight T (s)'),
+            ('v0x','Horizontal Velocity v₀ₓ (m/s)'),
+            ('v0y','Vertical Velocity v₀ᵧ (m/s)'),
+          ],
+          'simple_pendulum': [
+            ('period','Period T (s)'),
+            ('total_time','Total Time for n Oscillations (s)'),
+            ('frequency','Frequency f (Hz)'),
+            ('g_from_gradient','Calculated g (m/s²)'),
+          ],
+          'ohms_law': [
+            ('R_total','Total Resistance R (Ω)'),
+            ('current_mA','Current I (mA)'),
+            ('power_dissipated','Power Dissipated P (W)'),
+            ('gradient_V_I','Gradient of V-I graph (Ω)'),
+          ],
+          'snells_law': [
+            ('refracted_angle','Refracted Angle θ₂ (°)'),
+            ('refractive_index','Refractive Index n'),
+            ('critical_angle','Critical Angle θc (°)'),
+            ('gradient_sin_graph','Gradient of sin(i) vs sin(r)'),
+          ],
+          'photoelectric_effect': [
+            ('photon_energy_eV','Photon Energy (eV)'),
+            ('threshold_frequency_THz','Threshold Frequency f₀ (THz)'),
+            ('KE_max_eV','Maximum KE of Photoelectrons (eV)'),
+            ('stopping_potential_V','Stopping Potential Vs (V)'),
+          ],
+          'acid_base_titration': [
+            ('average_titre','Average Titre Volume (cm³)'),
+            ('concentration_base','Concentration of Base (mol/dm³)'),
+            ('mole_ratio','Mole Ratio (acid:base)'),
+          ],
+          'electrolysis': [
+            ('charge_coulombs','Charge Q (Coulombs)'),
+            ('moles_deposited','Moles Deposited'),
+            ('mass_deposited_g','Mass Deposited (g)'),
+            ('volume_gas_L','Volume of Gas at RTP (dm³)'),
+          ],
+          'enthalpy_neutralisation': [
+            ('moles_water','Moles of Water Formed'),
+            ('delta_T','Temperature Rise ΔT (°C)'),
+            ('heat_released_kJ','Heat Released Q (kJ)'),
+            ('molar_enthalpy_kJ_mol','Molar Enthalpy ΔH (kJ/mol)'),
+          ],
+          'rate_of_reaction': [
+            ('time_to_disappear_s','Time for Cross to Disappear (s)'),
+            ('rate','Rate of Reaction (1/t)'),
+            ('concentration','Concentration Used (mol/dm³)'),
+          ],
+          'molar_mass': [
+            ('moles','Moles of Substance (mol)'),
+            ('volume_dm3','Volume of Gas (dm³)'),
+            ('molar_mass_calculated','Molar Mass M (g/mol)'),
+          ],
+          'osmosis': [
+            ('final_mass','Final Mass of Cylinder (g)'),
+            ('mass_change','Mass Change (g)'),
+            ('percentage_change','Percentage Change (%)'),
+            ('isotonic_concentration','Isotonic Concentration (mol/dm³)'),
+          ],
+          'photosynthesis': [
+            ('light_intensity','Light Intensity (arbitrary units)'),
+            ('rate_bubbles_per_min','Rate (bubbles/min)'),
+            ('bubbles_counted','Total Bubbles Counted'),
+          ],
+          'population_growth': [
+            ('final_population','Final Population Size N'),
+            ('doubling_time','Doubling Time (years)'),
+            ('estimated_N_mark_recapture','Mark-Recapture Estimate of N'),
+          ],
+          'genetics': [
+            ('dominant_ratio','Dominant Phenotype Ratio'),
+            ('recessive_ratio','Recessive Phenotype Ratio'),
+            ('expected_tall','Expected Tall Offspring'),
+            ('expected_short','Expected Short Offspring'),
+          ],
+          'enzyme_activity': [
+            ('reaction_rate','Reaction Rate (arbitrary units)'),
+            ('pH_optimum','Optimal pH'),
+            ('T_optimum','Optimal Temperature (°C)'),
+            ('Km','Michaelis Constant Km (mol/dm³)'),
+          ],
+          'sorting_algorithms': [
+            ('comparisons','Number of Comparisons'),
+            ('swaps','Number of Swaps'),
+            ('n_squared','n² Value'),
+            ('n_log_n','n·log₂(n) Value'),
+          ],
+          'binary_search': [
+            ('binary_comparisons','Binary Search Comparisons'),
+            ('linear_comparisons','Linear Search Comparisons'),
+            ('log2_n','log₂(n) Value'),
+          ],
+          'logic_gates': [
+            ('ones_count','Number of 1-outputs'),
+            ('zeros_count','Number of 0-outputs'),
+            ('total_rows','Total Rows in Truth Table'),
+          ],
+          'network_topology': [
+            ('num_links','Number of Links Required'),
+            ('avg_hops','Average Hops Between Nodes'),
+            ('total_cable_cost_units','Total Cable/Link Cost (units)'),
+          ],
+          'cpu_scheduling': [
+            ('avg_turnaround_time','Average Turnaround Time (ms)'),
+            ('avg_waiting_time','Average Waiting Time (ms)'),
+            ('cpu_utilisation_pct','CPU Utilisation (%)'),
+          ],
+          'diode_characteristics': [
+            ('current_mA','Current at Applied Voltage (mA)'),
+            ('knee_voltage_V','Knee/Threshold Voltage (V)'),
+            ('thermal_voltage_mV','Thermal Voltage Vt (mV)'),
+          ],
+          'rc_circuit': [
+            ('time_constant_ms','Time Constant τ (ms)'),
+            ('Vc_at_1tau','Voltage at t = τ (V)'),
+            ('Vc_at_5tau','Voltage at t = 5τ (V)'),
+          ],
+          'opamp_inverting': [
+            ('gain','Voltage Gain Av'),
+            ('Vout_actual','Output Voltage Vout (V)'),
+            ('Rf_Rin_ratio','Rf / Rin Ratio'),
+          ],
+          'rectifier': [
+            ('Vdc_V','Average DC Output Voltage (V)'),
+            ('Vrms_V','RMS Output Voltage (V)'),
+            ('ripple_frequency_Hz','Ripple Frequency (Hz)'),
+            ('efficiency_pct','Rectifier Efficiency (%)'),
+          ],
+        } %}
+
+        {% set fields = answer_fields.get(experiment_type, []) %}
+        {% for field_name, field_label in fields %}
+        <div class="answer-group">
+          <label class="answer-label">{{ field_label }}</label>
+          <input type="number" step="any" class="answer-input" name="{{ field_name }}" placeholder="Enter your answer…">
+        </div>
+        {% endfor %}
+
+        <button class="btn-submit-lab mt-2" onclick="Lab.submitAnswers()">
+          <i class="bi bi-send"></i> Submit for Marking
+        </button>
+      </div>
+    </div>
+
+  </div><!-- end lab-controls -->
+
+  <!-- RIGHT: Results -->
+  <div class="lab-results-col">
+
+    <!-- ═══ LIVE CANVAS SIMULATION PANEL ═══ -->
+    <div class="lab-panel" id="canvasSimPanel">
+      <div class="lab-panel-header">
+        <i class="bi bi-play-circle"></i> Live Experiment Simulation
+        <span style="margin-left:auto;font-size:0.7rem;color:var(--muted);font-weight:400;" id="simStatusDot">
+          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#374151;margin-right:4px;vertical-align:middle;"></span>Idle
+        </span>
+      </div>
+      <div class="lab-panel-body" style="padding:0;">
+        <div style="background:#06080e;position:relative;border-radius:0 0 4px 4px;overflow:hidden;">
+          <canvas id="labSimCanvas" width="680" height="280" style="display:block;width:100%;height:auto;"></canvas>
+        </div>
+        <!-- Live readings strip -->
+        <div id="liveReadingsStrip" style="display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--border);">
+          {% if experiment_type == 'projectile_motion' %}
+            <div class="live-chip"><span class="live-label">X</span><span class="live-val" id="cLiveX">—</span></div>
+            <div class="live-chip"><span class="live-label">Y</span><span class="live-val" id="cLiveY">—</span></div>
+            <div class="live-chip"><span class="live-label">t</span><span class="live-val" id="cLiveT">—</span></div>
+            <div class="live-chip"><span class="live-label">|v|</span><span class="live-val" id="cLiveSpd">—</span></div>
+            <div class="live-chip"><span class="live-label">Range</span><span class="live-val" id="cLiveRange">—</span></div>
+          {% elif experiment_type == 'simple_pendulum' %}
+            <div class="live-chip"><span class="live-label">θ</span><span class="live-val" id="cLiveAngle">—</span></div>
+            <div class="live-chip"><span class="live-label">T</span><span class="live-val" id="cLivePeriod">—</span></div>
+            <div class="live-chip"><span class="live-label">Time</span><span class="live-val" id="cLiveTime">—</span></div>
+          {% elif experiment_type == 'ohms_law' %}
+            <div class="live-chip"><span class="live-label">I</span><span class="live-val" id="cLiveCurrent">—</span></div>
+            <div class="live-chip"><span class="live-label">P</span><span class="live-val" id="cLivePower">—</span></div>
+            <div class="live-chip"><span class="live-label">R</span><span class="live-val" id="cLiveR">—</span></div>
+          {% elif experiment_type == 'snells_law' %}
+            <div class="live-chip"><span class="live-label">θ₂</span><span class="live-val" id="cLiveTheta2">—</span></div>
+            <div class="live-chip"><span class="live-label">n</span><span class="live-val" id="cLiveN">—</span></div>
+          {% elif experiment_type == 'photoelectric_effect' %}
+            <div class="live-chip"><span class="live-label">KE</span><span class="live-val" id="cLiveKE">—</span></div>
+            <div class="live-chip"><span class="live-label">f</span><span class="live-val" id="cLiveFreq">—</span></div>
+          {% elif experiment_type == 'acid_base_titration' %}
+            <div class="live-chip"><span class="live-label">pH</span><span class="live-val" id="cLivePH">—</span></div>
+            <div class="live-chip"><span class="live-label">Vol</span><span class="live-val" id="cLiveVol">—</span></div>
+            <div class="live-chip"><span class="live-label">Indicator</span><span class="live-val" id="cLiveInd">—</span></div>
+          {% elif experiment_type == 'electrolysis' %}
+            <div class="live-chip"><span class="live-label">Zn dep.</span><span class="live-val" id="cLiveZn">—</span></div>
+            <div class="live-chip"><span class="live-label">Cu dep.</span><span class="live-val" id="cLiveCu">—</span></div>
+            <div class="live-chip"><span class="live-label">Charge Q</span><span class="live-val" id="cLiveCharge">—</span></div>
+          {% elif experiment_type == 'enthalpy_neutralisation' %}
+            <div class="live-chip"><span class="live-label">Temp</span><span class="live-val" id="cLiveTemp">—</span></div>
+            <div class="live-chip"><span class="live-label">Time</span><span class="live-val" id="cLiveTime">—</span></div>
+          {% elif experiment_type == 'rate_of_reaction' %}
+            <div class="live-chip"><span class="live-label">Time</span><span class="live-val" id="cLiveTime">—</span></div>
+            <div class="live-chip"><span class="live-label">Rate 1/t</span><span class="live-val" id="cLiveRate">—</span></div>
+            <div class="live-chip"><span class="live-label">Opacity</span><span class="live-val" id="cLiveOpacity">—</span></div>
+          {% elif experiment_type == 'molar_mass' %}
+            <div class="live-chip"><span class="live-label">Mass</span><span class="live-val" id="cLiveMass">—</span></div>
+            <div class="live-chip"><span class="live-label">Volume</span><span class="live-val" id="cLiveVol">—</span></div>
+          {% elif experiment_type == 'osmosis' %}
+            <div class="live-chip"><span class="live-label">Cell H₂O</span><span class="live-val" id="cLiveL">—</span></div>
+            <div class="live-chip"><span class="live-label">Ext H₂O</span><span class="live-val" id="cLiveR">—</span></div>
+            <div class="live-chip"><span class="live-label">Net Flux</span><span class="live-val" id="cLiveFlux">—</span></div>
+          {% elif experiment_type == 'photosynthesis' %}
+            <div class="live-chip"><span class="live-label">Distance</span><span class="live-val" id="cLiveDist">—</span></div>
+            <div class="live-chip"><span class="live-label">Rate</span><span class="live-val" id="cLiveRate">—</span></div>
+            <div class="live-chip"><span class="live-label">Bubbles</span><span class="live-val" id="cLiveBubs">—</span></div>
+          {% elif experiment_type == 'population_growth' %}
+            <div class="live-chip"><span class="live-label">N</span><span class="live-val" id="cLiveN">—</span></div>
+            <div class="live-chip"><span class="live-label">Year</span><span class="live-val" id="cLiveYear">—</span></div>
+          {% elif experiment_type == 'genetics' %}
+            <div class="live-chip"><span class="live-label">Dominant</span><span class="live-val" id="cLiveDom">—</span></div>
+            <div class="live-chip"><span class="live-label">Recessive</span><span class="live-val" id="cLiveRec">—</span></div>
+          {% elif experiment_type == 'enzyme_activity' %}
+            <div class="live-chip"><span class="live-label">v</span><span class="live-val" id="cLiveRate">—</span></div>
+            <div class="live-chip"><span class="live-label">[S]</span><span class="live-val" id="cLiveS">—</span></div>
+          {% elif experiment_type == 'sorting_algorithms' %}
+            <div class="live-chip"><span class="live-label">Comparisons</span><span class="live-val" id="cLiveCmps">—</span></div>
+            <div class="live-chip"><span class="live-label">Swaps</span><span class="live-val" id="cLiveSwps">—</span></div>
+            <div class="live-chip"><span class="live-label">Status</span><span class="live-val" id="cLiveStatus">—</span></div>
+          {% elif experiment_type == 'binary_search' %}
+            <div class="live-chip"><span class="live-label">Comparisons</span><span class="live-val" id="cLiveCmps">—</span></div>
+          {% elif experiment_type == 'rc_circuit' %}
+            <div class="live-chip"><span class="live-label">Vc</span><span class="live-val" id="cLiveVc">—</span></div>
+            <div class="live-chip"><span class="live-label">τ</span><span class="live-val" id="cLiveTau">—</span></div>
+            <div class="live-chip"><span class="live-label">Time</span><span class="live-val" id="cLiveTime">—</span></div>
+          {% elif experiment_type == 'diode_characteristics' %}
+            <div class="live-chip"><span class="live-label">V</span><span class="live-val" id="cLiveV">—</span></div>
+            <div class="live-chip"><span class="live-label">I</span><span class="live-val" id="cLiveI">—</span></div>
+          {% elif experiment_type == 'opamp_inverting' %}
+            <div class="live-chip"><span class="live-label">Gain Av</span><span class="live-val" id="cLiveGain">—</span></div>
+          {% elif experiment_type == 'rectifier' %}
+            <div class="live-chip"><span class="live-label">Vdc</span><span class="live-val" id="cLiveVdc">—</span></div>
+            <div class="live-chip"><span class="live-label">Ripple f</span><span class="live-val" id="cLiveRipple">—</span></div>
+          {% else %}
+            <div class="live-chip"><span class="live-label">Simulation</span><span class="live-val">Ready</span></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart Panel -->
+    <div class="lab-panel" style="position:relative;">
+      <div id="labLoader" class="loader-overlay">
+        <div style="text-align:center;">
+          <div class="spinner"></div>
+          <div style="margin-top:10px;font-size:0.8rem;color:var(--muted);">Running simulation…</div>
+        </div>
+      </div>
+      <div class="lab-panel-header">
+        <i class="bi bi-graph-up-arrow"></i> Simulation Graph
+        <span id="chartTitle" style="margin-left:auto;font-size:0.72rem;color:var(--muted);font-weight:400;"></span>
+      </div>
+      <div class="lab-panel-body">
+        <div id="resultsEmpty" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:260px;color:var(--muted);gap:10px;text-align:center;">
+          <i class="bi bi-play-circle" style="font-size:2.4rem;opacity:0.25;"></i>
+          <p style="font-size:0.84rem;">Set parameters and click <strong>Run</strong> to start the simulation</p>
+        </div>
+        <div id="resultsPanel" style="display:none;">
+          <div class="chart-wrap" style="height:260px;">
+            <canvas id="chartMain"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Measurements -->
+    <div class="lab-panel" id="measurementsPanel" style="display:none;">
+      <div class="lab-panel-header"><i class="bi bi-rulers"></i> Measurements</div>
+      <div class="lab-panel-body">
+        <div class="measurement-grid" id="measurementGrid"></div>
+      </div>
+    </div>
+
+    <!-- Equations -->
+    <div class="lab-panel" id="equationsPanel" style="display:none;">
+      <div class="lab-panel-header"><i class="bi bi-calculator"></i> Working Equations</div>
+      <div class="lab-panel-body">
+        <div id="equationsBox"></div>
+      </div>
+    </div>
+
+    <!-- Score Panel -->
+    <div class="lab-panel" id="scorePanel" style="display:none;">
+      <div class="lab-panel-header"><i class="bi bi-award"></i> Your Score</div>
+      <div class="lab-panel-body">
+        <div class="score-panel">
+          <div class="score-circle">
+            <div class="score-num">—</div>
+            <div class="score-max">/100</div>
+          </div>
+          <div class="grade-label" style="font-size:1.2rem;font-weight:900;margin-bottom:8px;">—</div>
+        </div>
+        <div class="feedback-list" id="feedbackList"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;">
+          <button class="btn-reset-lab" style="flex:1;" onclick="Lab.reset()">Try Again</button>
+          <a href="{{ url_for('main.discipline_detail', discipline_key=discipline) }}"
+             class="btn-submit-lab" style="flex:1;text-align:center;text-decoration:none;padding:9px;">
+            Next Experiment
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Previous Attempts -->
+    {% if user_history %}
+    <div class="lab-panel">
+      <div class="lab-panel-header"><i class="bi bi-clock-history"></i> Previous Attempts</div>
+      <div class="lab-panel-body" style="padding:10px 14px;">
+        {% for h in user_history %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:0.8rem;">
+          <span style="color:var(--muted);">{{ h.submitted_at[:16] if h.submitted_at else '' }}</span>
+          <span style="font-family:var(--mono);font-weight:700;color:{{ '#10b981' if h.score >= 70 else '#f59e0b' if h.score >= 50 else '#ef4444' }};">
+            {{ h.score | int }}/100 ({{ h.grade }})
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div><!-- end lab-results-col -->
+</div><!-- end lab-layout -->
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/lab_canvas_sim.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  Lab.init('{{ discipline }}', '{{ experiment_type }}');
+});
+
+// Override renderResults to also show measurement/equation panels
+const _origRender = Lab.renderResults.bind(Lab);
+Lab.renderResults = function(data) {
+  _origRender(data);
+  const mp = document.getElementById('measurementsPanel');
+  const ep = document.getElementById('equationsPanel');
+  if (mp && data.measurements && Object.keys(data.measurements).length) mp.style.display = 'block';
+  if (ep && data.equations && Object.keys(data.equations).length) ep.style.display = 'block';
+};
+</script>
+{% endblock %}

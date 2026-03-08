@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Analytics — LabVirtuoso{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
+{% set disc_colors = {'physics':'#3b82f6','chemistry':'#10b981','biology':'#f59e0b','computer_science':'#8b5cf6','electronics':'#ef4444'} %}
+{% set by_disc = {} %}
+{% for h in history %}
+  {% if h.discipline not in by_disc %}{% set _ = by_disc.update({h.discipline: {'count':0,'total':0}}) %}{% endif %}
+  {% set _ = by_disc[h.discipline].update({'count': by_disc[h.discipline].count + 1, 'total': by_disc[h.discipline].total + h.score}) %}
+{% endfor %}
+
+<!-- Summary Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <i class="bi bi-flask stat-icon" style="color:var(--accent);"></i>
+      <div class="stat-number" style="color:var(--accent);">{{ history|length }}</div>
+      <div class="stat-label">Total Submissions</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <i class="bi bi-star-fill stat-icon" style="color:#fbbf24;"></i>
+      <div class="stat-number" style="color:#fbbf24;">{{ user.total_score | int }}</div>
+      <div class="stat-label">Total Score</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <i class="bi bi-graph-up stat-icon" style="color:var(--chemistry);"></i>
+      <div class="stat-number" style="color:var(--chemistry);">
+        {% if history %}{{ (history | map(attribute='score') | sum / history|length) | round(1) }}{% else %}0{% endif %}
+      </div>
+      <div class="stat-label">Average Score</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <i class="bi bi-trophy stat-icon" style="color:var(--cs);"></i>
+      <div class="stat-number" style="color:var(--cs);">{{ by_disc|length }}</div>
+      <div class="stat-label">Disciplines Explored</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Score history chart -->
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header"><div class="card-title"><i class="bi bi-graph-up me-2" style="color:var(--accent);"></i>Score History</div></div>
+      <div class="card-body">
+        <div style="height:220px;"><canvas id="scoreHistChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Submissions table -->
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="bi bi-table me-2" style="color:var(--accent);"></i>All Submissions</div></div>
+      <div class="card-body" style="padding:0;">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Experiment</th><th>Discipline</th>
+                <th>Score</th><th>Grade</th><th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for h in history %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ h.experiment_type | replace('_',' ') | title }}</td>
+                <td>
+                  <span style="display:inline-flex;align-items:center;gap:5px;">
+                    <span style="width:7px;height:7px;border-radius:50%;background:{{ disc_colors.get(h.discipline,'#7c859e') }};"></span>
+                    {{ h.discipline | replace('_',' ') | title }}
+                  </span>
+                </td>
+                <td style="color:{{ '#10b981' if h.score >= 70 else '#f59e0b' if h.score >= 50 else '#ef4444' }};font-weight:700;">
+                  {{ h.score | int }}/100
+                </td>
+                <td style="font-weight:800;">{{ h.grade }}</td>
+                <td style="color:var(--muted);">{{ h.submitted_at[:10] if h.submitted_at else '—' }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No submissions yet</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div class="col-lg-4">
+    <!-- Discipline breakdown -->
+    <div class="card mb-4">
+      <div class="card-header"><div class="card-title">By Discipline</div></div>
+      <div class="card-body">
+        <div style="height:180px;margin-bottom:14px;"><canvas id="discPieChart"></canvas></div>
+        {% for disc_key, disc_data in disciplines.items() %}
+        {% set cnt = by_disc.get(disc_key, {}).get('count', 0) %}
+        {% set avg = (by_disc.get(disc_key, {}).get('total', 0) / cnt) | round(1) if cnt > 0 else 0 %}
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.79rem;">
+          <span>{{ disc_data.icon }}</span>
+          <span style="flex:1;">{{ disc_data.name }}</span>
+          <span style="font-family:var(--mono);color:var(--muted);">{{ cnt }} done</span>
+          {% if cnt > 0 %}
+          <span style="font-family:var(--mono);font-weight:700;color:{{ disc_data.color }};">{{ avg }}%</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Leaderboard -->
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="bi bi-trophy me-2" style="color:#fbbf24;"></i>Leaderboard</div></div>
+      <div class="card-body" style="padding:10px 14px;">
+        {% for entry in leaderboard %}
+        <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);">
+          <div class="rank-badge rank-{{ entry.rank if entry.rank <= 3 else 'other' }}">{{ entry.rank }}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.81rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ entry.full_name }}</div>
+            <div style="font-size:0.68rem;color:var(--muted);">{{ entry.experiments }} experiments</div>
+          </div>
+          <div style="font-family:var(--mono);font-size:0.82rem;font-weight:800;color:var(--accent);">{{ entry.total_score | int }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const historyData = {{ history | tojson }};
+const discColors = {{ {'physics':'#3b82f6','chemistry':'#10b981','biology':'#f59e0b','computer_science':'#8b5cf6','electronics':'#ef4444'} | tojson }};
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Score history line chart
+  const scoreCtx = document.getElementById('scoreHistChart');
+  if (scoreCtx && historyData.length > 0) {
+    const recent = historyData.slice(0, 20).reverse();
+    new Chart(scoreCtx, {
+      type: 'line',
+      data: {
+        labels: recent.map((h, i) => `#${i+1}`),
+        datasets: [{
+          label: 'Score',
+          data: recent.map(h => h.score || 0),
+          borderColor: '#00d4aa', backgroundColor: '#00d4aa18',
+          borderWidth: 2, pointRadius: 4, tension: 0.4, fill: true,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.05)' } },
+          y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  // Discipline pie chart
+  const pieCtx = document.getElementById('discPieChart');
+  const discMap = {};
+  historyData.forEach(h => {
+    discMap[h.discipline] = (discMap[h.discipline] || 0) + 1;
+  });
+  if (pieCtx && Object.keys(discMap).length) {
+    new Chart(pieCtx, {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(discMap).map(k => k.replace(/_/g,' ')),
+        datasets: [{
+          data: Object.values(discMap),
+          backgroundColor: Object.keys(discMap).map(k => discColors[k] || '#7c859e'),
+          borderWidth: 0, hoverOffset: 5,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { padding: 10, boxWidth: 9, font: { size: 11 } } } }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

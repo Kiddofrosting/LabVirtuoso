@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Profile — LabVirtuoso{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-body" style="text-align:center;padding:28px;">
+        <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--physics));display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:900;margin:0 auto 14px;color:#0d0f17;">
+          {{ user.first_name[0] if user.first_name else user.username[0] | upper }}
+        </div>
+        <div style="font-size:1.2rem;font-weight:800;margin-bottom:4px;">{{ user.full_name or user.username }}</div>
+        <div style="font-size:0.8rem;color:var(--muted);">@{{ user.username }}</div>
+        <span class="badge-role-{{ user.role }} user-role" style="margin-top:8px;display:inline-block;">{{ user.role | title }}</span>
+
+        <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:12px;">
+            <div style="font-family:var(--mono);font-size:1.3rem;font-weight:900;color:var(--accent);">{{ user.total_score | int }}</div>
+            <div style="font-size:0.7rem;color:var(--muted);">Total Score</div>
+          </div>
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:12px;">
+            <div style="font-family:var(--mono);font-size:1.3rem;font-weight:900;color:var(--physics);">{{ user.experiments_completed }}</div>
+            <div style="font-size:0.7rem;color:var(--muted);">Experiments</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header"><div class="card-title">Account Details</div></div>
+      <div class="card-body">
+        {% set fields = [
+          ("Email", user.email),
+          ("School", user.school or "—"),
+          ("Level", user.grade_level or "—"),
+          ("Member Since", user.created_at.strftime('%d %B %Y') if user.created_at else "—"),
+        ] %}
+        {% for label, value in fields %}
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem;">
+          <span style="color:var(--muted);font-weight:600;">{{ label }}</span>
+          <span>{{ value }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
